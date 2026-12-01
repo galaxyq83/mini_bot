@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="tk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Bot — Türkmençe Dost</title>
+<style>
+  :root { --bg:#050608; --panel:rgba(16,18,24,.72); --line:rgba(255,255,255,.08); --ink:#f5f7fa; --muted:#8a92a2; --accent:#38bdf8; --accent-soft:rgba(56,189,248,.14); --red:#fb7185; --green:#34d399; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif; background:radial-gradient(circle at 50% 24%,#0c1420 0%,#050608 68%); color:var(--ink); min-height:100vh; display:flex; justify-content:center; padding:16px 14px 48px; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+  body::before { content:""; position:fixed; top:8%; left:50%; transform:translateX(-50%); width:360px; height:360px; border-radius:50%; background:radial-gradient(circle,rgba(56,189,248,.09) 0%,rgba(167,139,250,.04) 45%,transparent 72%); pointer-events:none; }
+  .app { width:100%; max-width:450px; display:flex; flex-direction:column; gap:13px; position:relative; z-index:1; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:2px 4px; }
+  h1 { font-size:1.3rem; letter-spacing:-.025em; }
+  .title-block span { font-size:.76rem; color:var(--muted); }
+  .pills { display:flex; gap:6px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); padding:6px 11px; border-radius:999px; font-size:.76rem; font-weight:600; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); }
+  .dot.offline { background:#525866; box-shadow:none; }
+  .stage { background:linear-gradient(180deg,rgba(14,17,23,.92),rgba(7,8,12,.98)); border:1px solid var(--line); border-radius:28px; padding:18px 14px; box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06); display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .canvas-frame { width:100%; max-width:340px; aspect-ratio:1/1; border-radius:50%; background:radial-gradient(circle at 50% 45%,rgba(22,30,44,.72),rgba(5,6,8,.96) 74%); box-shadow:inset 0 0 36px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.05); overflow:hidden; }
+  #dotCanvas { width:100%; height:100%; display:block; cursor:pointer; }
+  .badge { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); color:var(--accent); font-size:.74rem; font-weight:600; padding:5px 13px; border-radius:999px; }
+  .heard-strip { width:100%; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.2); border-radius:14px; padding:8px 12px; font-size:.8rem; color:#bae6fd; display:none; }
+  .heard-strip.visible { display:block; }
+  .bubble { width:100%; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); border-radius:18px; padding:13px 15px; font-size:.92rem; line-height:1.52; color:#e6eaf2; min-height:60px; white-space:pre-line; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:13px 14px; box-shadow:0 12px 32px rgba(0,0,0,.35); display:flex; flex-direction:column; gap:10px; }
+  .card-head { display:flex; justify-content:space-between; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .input-row { display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:999px; padding:4px 5px 4px 14px; }
+  .input-row input { flex:1; min-width:0; border:none; background:transparent; color:var(--ink); font:inherit; font-size:16px; outline:none; }
+  .circle-btn { width:38px; height:38px; border-radius:50%; border:none; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
+  .circle-btn:active, .chip:active { transform:scale(.95); }
+  .mic-btn { background:rgba(255,255,255,.07); color:var(--ink); }
+  .mic-btn.listening { background:var(--red); color:#fff; animation:micPulse 1.2s ease infinite; }
+  @keyframes micPulse { 0%{box-shadow:0 0 0 0 rgba(251,113,133,.5)} 70%{box-shadow:0 0 0 9px rgba(251,113,133,0)} 100%{box-shadow:0 0 0 0 rgba(251,113,133,0)} }
+  .send-btn { background:var(--accent); color:#041016; }
+  .voice-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:0 4px; font-size:.79rem; color:var(--muted); }
+  .switch-label { display:inline-flex; align-items:center; gap:8px; color:var(--ink); font-weight:500; cursor:pointer; }
+  .ios-switch { appearance:none; -webkit-appearance:none; width:38px; height:22px; background:rgba(255,255,255,.16); border-radius:999px; position:relative; cursor:pointer; }
+  .ios-switch::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .2s; }
+  .ios-switch:checked { background:var(--green); }
+  .ios-switch:checked::after { transform:translateX(16px); }
+  .link-btn { border:none; background:transparent; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:7px; }
+  .chip { font:inherit; font-size:.79rem; border:1px solid var(--line); background:rgba(255,255,255,.05); color:var(--ink); padding:7px 12px; border-radius:999px; cursor:pointer; }
+  .chip.active { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .timer-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .timer-num { font-variant-numeric:tabular-nums; font-size:1.4rem; font-weight:600; }
+  details.settings { background:var(--panel); border:1px solid var(--line); border-radius:20px; overflow:hidden; }
+  details.settings summary { padding:13px 15px; font-size:.86rem; font-weight:600; cursor:pointer; }
+  .settings-body { padding:12px 15px 15px; border-top:1px solid rgba(255,255,255,.06); display:flex; flex-direction:column; gap:9px; }
+  .field-row { display:flex; gap:7px; }
+  .dark-input, .dark-textarea { flex:1; min-width:0; width:100%; font:inherit; font-size:.84rem; padding:9px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.05); color:var(--ink); outline:none; }
+  .dark-textarea { font-size:.78rem; resize:vertical; }
+  .dark-btn { font:inherit; font-size:.8rem; font-weight:600; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.08); color:var(--ink); border-radius:12px; padding:9px 12px; cursor:pointer; white-space:nowrap; }
+  .dark-btn.accent { background:var(--accent); color:#041016; border-color:var(--accent); }
+  .caption { font-size:.75rem; color:var(--muted); line-height:1.4; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="title-block">
+      <h1>Mini Bot</h1>
+      <span id="modelSubtitle">gemini-3.8-flash · Türkmençe</span>
+    </div>
+    <div class="pills">
+      <div class="pill"><span id="connDot" class="dot offline"></span><span id="connText">Ýerli</span></div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="canvas-frame"><canvas id="dotCanvas" width="600" height="600"></canvas></div>
+    <div id="moodLabel" class="badge">Taýýar · Türkmençe</div>
+    <div id="heardBox" class="heard-strip"></div>
+    <div id="speechBubble" class="bubble">Salam dost! Men Mini Bot. Seniň bilen arassa türkmençe gürleşip, sapaklaryňa we pikirleriňe ýoldaş bolup bilerin.</div>
+  </main>
+
+  <section class="card">
+    <form class="input-row" onsubmit="handleChat(event)">
+      <input id="userInput" type="text" placeholder="Türkmençe ýaz ýa-da mikrofona bas..." autocomplete="off">
+      <button id="micBtn" type="button" class="circle-btn mic-btn" onclick="toggleMic()" title="Ses ýazgysyny başlat / duruz">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      </button>
+      <button type="submit" class="circle-btn send-btn" title="Iber">↑</button>
+    </form>
+    <div class="voice-row">
+      <label class="switch-label"><input id="voiceOutputToggle" class="ios-switch" type="checkbox" checked><span>Sesli jogap</span></label>
+      <button type="button" class="link-btn" onclick="stopSpeaking()">Sesi duruz</button>
+    </div>
+    <div id="voiceStatus" class="caption"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><span>Ýüz keşpler &amp; çalt söhbet</span></div>
+    <div class="chips">
+      <button type="button" class="chip active" data-expr="happy" onclick="setExpression('happy','Şadyýan','Gowy dost! Haýsy tema ýa-da sapak boýunça işleşeli?',true)">Şadyýan</button>
+      <button type="button" class="chip" data-expr="thinking" onclick="setExpression('thinking','Pikirlenýär','Bir sekunt dur, şu meseläniň logikasyny gowy seljereli.',true)">Pikirlenýär</button>
+      <button type="button" class="chip" data-expr="question" onclick="setExpression('question','Sorag','Şu ýerini biraz giňişleýin düşündirip bilersiňmi dost?',true)">Sorag</button>
+      <button type="button" class="chip" data-expr="yawn" onclick="setExpression('yawn','Dynç alyş','Azajyk gözüňi dynç aldyr, egniňi ýaz, soň ýene dowam ederis.',true)">Dynç alyş</button>
+      <button type="button" class="chip" data-expr="celebrate" onclick="setExpression('celebrate','Üstünlik','Berekella dost! Şeýle dowam etseň islendik meseläni çözersiň.',true)">Üstünlik</button>
+      <button type="button" class="chip" onclick="submitMessage('Salam dost, şu gün nähili işe başlaly?')">Salamlaş</button>
+      <button type="button" class="chip" onclick="submitMessage('Fizika ýa-da matematika meselesini ädimme-ädim düşündirip ber')">Sapak kömegi</button>
+      <button type="button" class="chip" onclick="submitMessage('Maňa gysga we täsirli bir pikir ber')">Pikir ber</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><span>Üns wagty (fokus)</span><span>Dynç ýatlatmasy</span></div>
+    <div class="timer-row">
+      <div id="timerDisplay" class="timer-num">25:00</div>
+      <div class="chips">
+        <button type="button" class="chip" onclick="startTimer(15)">15 sek</button>
+        <button type="button" class="chip" onclick="startTimer(1500)">25 min</button>
+        <button type="button" class="chip" onclick="stopTimer()">Duruz</button>
+      </div>
+    </div>
+  </section>
+
+  <details id="settingsBox" class="settings" open>
+    <summary>Sazlamalar &amp; Gemini API (sesli türkmençe üçin)</summary>
+    <div class="settings-body">
+      <div class="field-row">
+        <input id="apiKeyInput" class="dark-input" type="password" placeholder="Gemini API açary" autocomplete="off">
+        <button type="button" class="dark-btn accent" onclick="saveApiKey()">Kabul et</button>
+      </div>
+      <div class="field-row">
+        <input id="modelInput" class="dark-input" type="text" value="gemini-3.8-flash">
+        <button type="button" class="dark-btn" onclick="listModelsFromApi()">Sanaw</button>
+      </div>
+      <div id="modelChips" class="chips"></div>
+      <div id="apiStatus" class="caption">Mikrofon we hakyky ses üçin Gemini API açaryny giriz. Açarsyz diňe ýazmaça ýerli režim işleýär.</div>
+      <textarea id="systemPromptBox" class="dark-textarea" rows="5"></textarea>
+    </div>
+  </details>
+</div>
+
+<script>
+const SYSTEM_INSTRUCTION = `Seniň adyň "Mini Bot".
+Häsiýetiň: Tebigy, samymy, ýakyn dost (kanka) ýaly gürleşýän, sypaýy emma emeli däl, paýhasly we goldaýjy ýoldaş. Hiç hili samsyk ýa-da boş degişmeler (42 şakasy, ýalan batareýa oýunlary ýa-da ýalňyş jogap duzaklary) etme.
+
+Diliň we stiliň:
+- Diňe arassa we tebigy türkmen dilinde (ä, ň, ö, ş, ü, ý, ž harplaryny dogry ulanyp) jogap ber.
+- Ulanyjy bilen ýakyn dost ýaly, "dost" ýa-da tebigy ýüzlenme bilen gönümel we düşnükli gürleş.
+- Sapak ýa-da fizika/matematika soraglarynda göni taýýar jogaby zyňman, ilki esasy düşünjäni we birinji ädimi düşündir, bilelikde çözmäge kömek et.
+- Jogaplaryň gysga, akgyn we tebigy bolsun; sesli okaljakdygy üçin ýyldyz (*), sanaw belgisi ýa-da artykmaç simwollar ulanma.`;
+
+const API = "https://generativelanguage.googleapis.com/v1beta/models";
+const MODELS = ["gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.5-flash","gemini-flash-latest"];
+const TTS_MODELS = ["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"];
+const TTS_VOICE = "Achird";
+
+const state = { apiKey:"", model:MODELS[0], availableModels:[...MODELS], history:[], recorder:null, micBusy:false, currentExpr:"happy", timer:null, remaining:1500 };
+const $ = (id) => document.getElementById(id);
+const canvas = $("dotCanvas");
+const ctx = canvas.getContext("2d");
+$("systemPromptBox").value = SYSTEM_INSTRUCTION;
+
+/* ================= DOTS ENGINE ================= */
+const CX = 300, CY = 300, DOT_COUNT = 640, PI = Math.PI;
+const PALETTES = { happy:{h:196,s:94,l:66}, thinking:{h:214,s:95,l:68}, question:{h:45,s:98,l:63}, yawn:{h:262,s:88,l:74}, celebrate:{h:155,s:88,l:62} };
+let targetPalette = {...PALETTES.happy}, currentPalette = {...PALETTES.happy}, waveImpulse = 0, morphBoost = 0;
+
+function sample(pts, count) {
+  return Array.from({length:count}, (_, i) => {
+    const idx = i / count * pts.length, a = pts[Math.floor(idx) % pts.length], b = pts[(Math.floor(idx) + 1) % pts.length], f = idx % 1;
+    return { x:a.x + (b.x - a.x) * f, y:a.y + (b.y - a.y) * f };
+  });
+}
+function line(n, fn) { return Array.from({length:n + 1}, (_, i) => fn(i / n)); }
+function arc(cx, cy, rx, ry, a0, a1, n) { return line(n, (t) => { const a = a0 + (a1 - a0) * t; return { x:cx + Math.cos(a) * rx, y:cy + Math.sin(a) * ry }; }); }
+function oval(cx, cy, rx, ry, n) { return arc(cx, cy, rx, ry, 0, PI * 2, n); }
+
+function buildTargets(expr) {
+  const ring = 180, targets = [];
+  for (let i = 0; i < ring; i++) {
+    const a = i / ring * PI * 2, r = 218 + Math.sin(a * 8) * 3.5;
+    targets.push({ x:CX + Math.cos(a) * r, y:CY + Math.sin(a) * r, role:"ring", phase:a });
+  }
+  const shapes = {
+    happy: () => [[oval(222,265,32,42,54),130],[oval(378,265,32,42,54),130],[arc(300,345,86,54,.18*PI,.82*PI,72),140],[oval(168,328,22,11,24),30],[oval(432,328,22,11,24),30]],
+    thinking: () => [[line(239,(t) => ({ x:CX + Math.cos(t*PI*7)*(16+t*150), y:CY + Math.sin(t*PI*7)*(16+t*150) })),380],[arc(CX,CY,182,182,-.35*PI,.35*PI,56),80]],
+    question: () => [[oval(196,268,22,22,36),75],[oval(404,268,22,22,36),75],[arc(306,212,54,48,.85*PI,2.35*PI,68),130],[line(28,(t) => ({ x:306 + Math.sin(t*PI)*10, y:260 + t*72 })),65],[oval(306,372,16,16,28),55],[arc(300,428,52,16,1.15*PI,1.85*PI,40),50]],
+    yawn: () => [[arc(218,266,36,18,1.1*PI,1.9*PI,44),125],[arc(382,266,36,18,1.1*PI,1.9*PI,44),125],[oval(300,356,44,58,80),150],[line(40,(t) => ({ x:386 + t*44, y:198 - t*46 + Math.sin(t*PI*3)*8 })),60]],
+    celebrate: () => [[arc(220,272,34,30,1.05*PI,1.95*PI,50),110],[arc(380,272,34,30,1.05*PI,1.95*PI,50),110],[arc(300,326,92,68,.08*PI,.92*PI,80),125],[line(32,(t) => ({ x:210 + t*180, y:342 })),55],[oval(156,182,18,18,28),30],[oval(444,182,18,18,28),30]]
+  };
+  const pts = (shapes[expr] || shapes.happy)().flatMap(([p, n]) => sample(p, n));
+  const face = DOT_COUNT - ring;
+  for (let i = 0; i < face; i++) {
+    const p = pts[i % pts.length];
+    targets.push({ x:p.x, y:p.y, role:"face", phase:i / face * PI * 4 });
+  }
+  return targets;
+}
+
+const dots = buildTargets("happy").map((t) => {
+  const a = Math.random() * PI * 2, r = 50 + Math.random() * 180;
+  return { x:CX + Math.cos(a)*r, y:CY + Math.sin(a)*r, vx:0, vy:0, tx:t.x, ty:t.y, role:t.role, phase:t.phase,
+    radius:t.role === "ring" ? 2.2 + Math.random()*1.3 : 2.7 + Math.random()*1.6, hueShift:(Math.random() - .5)*20 };
+});
+
+function morphTo(expr) {
+  state.currentExpr = expr;
+  targetPalette = {...(PALETTES[expr] || PALETTES.happy)};
+  morphBoost = waveImpulse = 1;
+  buildTargets(expr).forEach((t, i) => {
+    const d = dots[i], dx = d.x - CX, dy = d.y - CY, dist = Math.hypot(dx, dy) || 1, sw = 3.2 + Math.random()*3.4;
+    Object.assign(d, { tx:t.x, ty:t.y, role:t.role, phase:t.phase });
+    d.vx += -dy/dist*sw + (Math.random() - .5)*2.2;
+    d.vy += dx/dist*sw + (Math.random() - .5)*2.2;
+  });
+  document.querySelectorAll(".chip[data-expr]").forEach((b) => b.classList.toggle("active", b.dataset.expr === expr));
+}
+
+canvas.addEventListener("click", () => {
+  waveImpulse = 1;
+  dots.forEach((d) => { const dx = d.x - CX, dy = d.y - CY, r = Math.hypot(dx, dy) || 1; d.vx += dx/r*3.5 - dy/r*2.5; d.vy += dy/r*3.5 + dx/r*2.5; });
+});
+
+let lastTime = performance.now();
+function render(now) {
+  const dt = Math.max(0, Math.min((now - lastTime) / 16.667, 2)); lastTime = now;
+  const t = now * .0022;
+  for (const k of ["h","s","l"]) currentPalette[k] += (targetPalette[k] - currentPalette[k]) * .06 * dt;
+  waveImpulse *= Math.pow(.955, dt); morphBoost *= Math.pow(.96, dt);
+  ctx.clearRect(0, 0, 600, 600);
+  for (const d of dots) {
+    const amp = (d.role === "ring" ? 4.5 : 3.4) + waveImpulse * 14;
+    let extraY = 0;
+    if (state.currentExpr === "celebrate") extraY = Math.sin(t*3.2 + d.phase) * 9;
+    if (state.currentExpr === "thinking") { const a = t*1.6 + d.phase*.4 + PI/2; d.x += Math.cos(a)*.45*dt; d.y += Math.sin(a)*.45*dt; }
+    const gx = d.tx + Math.cos(t*1.4 + d.phase)*amp, gy = d.ty + Math.sin(t*1.7 + d.phase*1.3)*amp + extraY;
+    const k = .085 + morphBoost*.03, damp = Math.pow(.8, dt);
+    d.vx = (d.vx + (gx - d.x)*k*dt) * damp; d.vy = (d.vy + (gy - d.y)*k*dt) * damp;
+    d.x += d.vx*dt; d.y += d.vy*dt;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, Math.max(1.2, d.radius*(.9 + .18*Math.sin(t*2.2 + d.phase))), 0, PI*2);
+    ctx.fillStyle = `hsla(${(currentPalette.h + d.hueShift + 360) % 360},${currentPalette.s}%,${currentPalette.l}%,${d.role === "ring" ? .55 : .94})`;
+    ctx.fill();
+  }
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+/* ================= VOICE OUTPUT ================= */
+let audioCtx = null, audioSource = null, speechSeq = 0;
+const ttsCache = new Map();
+
+function unlockAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+}
+["pointerdown","touchend","keydown"].forEach((ev) => document.addEventListener(ev, unlockAudio, true));
+
+function getKey() { return $("apiKeyInput").value.trim() || state.apiKey; }
+function voiceNote(msg) { $("voiceStatus").textContent = msg; }
+function bytesFromBase64(b64) { return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); }
+
+function pcmToWav(pcm, rate) {
+  const out = new Uint8Array(44 + pcm.length), v = new DataView(out.buffer);
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0,"RIFF"); v.setUint32(4, 36 + pcm.length, true); str(8,"WAVE"); str(12,"fmt ");
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,rate,true); v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  str(36,"data"); v.setUint32(40, pcm.length, true); out.set(pcm, 44);
+  return out;
+}
+
+async function fetchTts(text) {
+  if (ttsCache.has(text)) return ttsCache.get(text);
+  let lastError = "TTS ýalňyşlygy";
+  for (const model of TTS_MODELS) {
+    const res = await fetch(`${API}/${model}:generateContent`, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "x-goog-api-key":getKey() },
+      body:JSON.stringify({
+        contents:[{ role:"user", parts:[{ text }] }],
+        generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:TTS_VOICE } } } }
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    const part = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+    if (res.ok && part) {
+      let bytes = bytesFromBase64(part.inlineData.data);
+      if (String.fromCharCode(...bytes.slice(0,4)) !== "RIFF") {
+        const rate = Number(/rate=(\d+)/.exec(part.inlineData.mimeType || "")?.[1]) || 24000;
+        bytes = pcmToWav(bytes, rate);
+      }
+      ttsCache.set(text, bytes);
+      return bytes;
+    }
+    lastError = data?.error?.message || ("HTTP " + res.status);
+  }
+  throw new Error(lastError);
+}
+
+async function speakText(text) {
+  stopSpeaking();
+  if (!$("voiceOutputToggle").checked) return;
+  const seq = speechSeq;
+  const clean = text.replace(/[*#_`<>|]/g, "").trim();
+  if (!clean) return;
+  if (getKey() && audioCtx) {
+    try {
+      voiceNote("Ses taýýarlanýar...");
+      const bytes = await fetchTts(clean);
+      const buffer = await audioCtx.decodeAudioData(bytes.slice().buffer);
+      if (seq !== speechSeq) return;
+      await audioCtx.resume();
+      if (audioCtx.state !== "running") throw new Error("Ses ýapyk, ekrana bir gezek bas");
+      audioSource = audioCtx.createBufferSource();
+      audioSource.buffer = buffer;
+      audioSource.connect(audioCtx.destination);
+      audioSource.start();
+      voiceNote("");
+      return;
+    } catch (e) {
+      if (seq !== speechSeq) return;
+      voiceNote("Gemini sesi işlemedi: " + e.message);
+    }
+  }
+  browserSpeak(clean);
+}
+
+function browserSpeak(text) {
+  if (!("speechSynthesis" in window)) { voiceNote("Bu brauzerde ses ýok. Gemini API açaryny giriz."); return; }
+  const voices = speechSynthesis.getVoices();
+  const voice = voices.find((v) => /^tk/i.test(v.lang)) || voices.find((v) => /^tr/i.test(v.lang));
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) { u.voice = voice; u.lang = voice.lang; }
+  else { u.lang = "tr-TR"; if (!getKey()) voiceNote("Telefonda türkmen/türk sesi tapylmady. Gemini API açaryny giriz."); }
+  u.rate = .98;
+  speechSynthesis.speak(u);
+}
+
+function stopSpeaking() {
+  speechSeq++;
+  if (audioSource) { try { audioSource.stop(); } catch (e) {} audioSource = null; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  voiceNote("");
+}
+
+/* ================= UI ================= */
+function setExpression(type, label, text, speak = false) {
+  morphTo(type);
+  $("moodLabel").textContent = label + " · Türkmençe";
+  if (text) { $("speechBubble").textContent = text; if (speak) speakText(text); }
+}
+function showHeard(text) {
+  $("heardBox").textContent = text ? "Diňlenen söz: «" + text + "»" : "";
+  $("heardBox").classList.toggle("visible", !!text);
+}
+function setConnected(on) { $("connDot").classList.toggle("offline", !on); $("connText").textContent = on ? "Canly" : "Ýerli"; }
+function formatSec(s) { return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0"); }
+function stopTimer() { clearInterval(state.timer); state.timer = null; }
+function startTimer(sec) {
+  stopTimer(); state.remaining = sec; $("timerDisplay").textContent = formatSec(sec);
+  setExpression("thinking","Üns wagty","Wagt başlady dost. Indi ünsüňi jemle, gutaranda saňa dynç almagy ýatladaryn.",true);
+  const end = Date.now() + sec*1000;
+  state.timer = setInterval(() => {
+    state.remaining = Math.max(0, Math.round((end - Date.now())/1000));
+    $("timerDisplay").textContent = formatSec(state.remaining);
+    if (!state.remaining) { stopTimer(); setExpression("yawn","Dynç wagty","Wagt doldy dost! Azajyk ýeriňden tur, egniňi ýaz, çuňňur dem al. Gaty gowy işlediň.",true); }
+  }, 500);
+}
+
+function renderModelChips() {
+  $("modelChips").innerHTML = "";
+  state.availableModels.forEach((m) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (m === state.model ? " active" : ""); b.textContent = m; b.onclick = () => selectModel(m);
+    $("modelChips").appendChild(b);
+  });
+}
+function selectModel(name) {
+  const clean = (name || "").trim().replace(/^models\//,"");
+  if (!clean) return;
+  state.model = clean; $("modelInput").value = clean; $("modelSubtitle").textContent = clean + " · Türkmençe";
+  renderModelChips();
+}
+function saveApiKey() {
+  state.apiKey = $("apiKeyInput").value.trim();
+  setConnected(!!state.apiKey);
+  $("apiStatus").textContent = state.apiKey ? "API açary kabul edildi (sahypa ýapylýança). Indi mikrofona basyp bilersiň." : "API açary arassalandy.";
+  if (state.apiKey) setExpression("happy","Taýýar","Salam dost! Sesimi eşidýän bolsaň, mikrofona basyp gürläp başla.",true);
+  else setExpression("happy","Ýerli režim","API açary aýryldy, häzir ýerli režimde işläp durun.");
+}
+async function listModelsFromApi() {
+  const key = getKey();
+  if (!key) { $("apiStatus").textContent = "Ilki Gemini API açaryny giriz."; return; }
+  state.apiKey = key; $("apiStatus").textContent = "Modeller ýüklenýär...";
+  try {
+    const res = await fetch(API + "?pageSize=1000", { headers:{ "x-goog-api-key":key } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error?.message || res.status);
+    const names = (data.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m) => m.name.replace(/^models\//,"")).filter((n) => /^gemini/.test(n) && !/tts|image|omni|live|transcribe|robotics/.test(n));
+    if (!names.length) throw new Error("Laýyk model tapylmady");
+    state.availableModels = names; setConnected(true);
+    selectModel(names.includes(MODELS[0]) ? MODELS[0] : names[0]);
+    $("apiStatus").textContent = names.length + " model tapyldy.";
+  } catch (e) { $("apiStatus").textContent = "Ýalňyşlyk: " + e.message; }
+}
+
+/* ================= MICROPHONE (APP-INTERNAL ONLY) ================= */
+function needKey() {
+  if (getKey()) { state.apiKey = getKey(); setConnected(true); return false; }
+  $("settingsBox").open = true; $("apiKeyInput").focus();
+  voiceNote("Mikrofon üçin ilki aşakda Gemini API açaryny giriz.");
+  setExpression("question","API gerek","Sesiňi tanamak üçin sazlamalara Gemini API açaryny girizmeli dost.");
+  return true;
+}
+function micProblem(reason) {
+  voiceNote(reason);
+  setExpression("question","Mikrofon ýapyk",reason);
+}
+
+async function toggleMic() {
+  if (state.recorder && state.recorder.state === "recording") { state.recorder.stop(); return; }
+  if (state.micBusy || needKey()) return;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    micProblem("Bu ýerde mikrofon açylmaýar. Sahypany Chrome ýa-da Safari-de https:// ýa-da http://localhost arkaly aç.");
+    return;
+  }
+  stopSpeaking(); showHeard(""); state.micBusy = true;
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    const type = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
+    const recorder = new MediaRecorder(stream, type ? { mimeType:type } : undefined);
+    const chunks = [];
+    let limit = null;
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      clearTimeout(limit); stream.getTracks().forEach((t) => t.stop());
+      $("micBtn").classList.remove("listening"); state.recorder = null; voiceNote("");
+      await submitAudio(new Blob(chunks, { type:recorder.mimeType || type || "audio/webm" }));
+    };
+    recorder.start(); state.recorder = recorder;
+    limit = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 60000);
+    $("micBtn").classList.add("listening");
+    setExpression("thinking","Diňleýär","Diňleýärin dost, gürle. Gutaranyňda ýene mikrofona bas.");
+  } catch (e) {
+    stream?.getTracks().forEach((t) => t.stop());
+    const reasons = {
+      NotAllowedError:"Mikrofon rugsady berilmedi. Brauzeriň sahypa sazlamalaryndan rugsat ber.",
+      NotFoundError:"Mikrofon tapylmady.",
+      NotReadableError:"Mikrofony başga programma ulanyp dur."
+    };
+    micProblem(reasons[e.name] || ("Mikrofon ýalňyşlygy: " + e.message));
+  } finally { state.micBusy = false; }
+}
+
+async function toWav(blob) {
+  unlockAudio();
+  const decoded = await audioCtx.decodeAudioData(await blob.arrayBuffer());
+  const rate = 16000;
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const off = new Offline(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+  const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+  const samples = (await off.startRendering()).getChannelData(0);
+  const pcm = new DataView(new ArrayBuffer(samples.length * 2));
+  samples.forEach((s, i) => pcm.setInt16(i*2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  return new Blob([pcmToWav(new Uint8Array(pcm.buffer), rate)], { type:"audio/wav" });
+}
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || ""); r.onerror = reject; r.readAsDataURL(blob);
+  });
+}
+
+/* ================= GEMINI CHAT ================= */
+async function callGemini(contents) {
+  const queue = [...new Set([state.model, ...MODELS])];
+  let lastError = new Error("Jogap ýok");
+  for (const model of queue) {
+    const res = await fetch(`${API}/${encodeURIComponent(model)}:generateContent`, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "x-goog-api-key":state.apiKey },
+      body:JSON.stringify({ systemInstruction:{ parts:[{ text:$("systemPromptBox").value }] }, contents })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const text = (data?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+      if (text) return { text, usedModel:model };
+      lastError = new Error("Boş jogap geldi");
+      continue;
+    }
+    lastError = new Error(data?.error?.message || "HTTP " + res.status);
+    if (![404,429,500,503].includes(res.status)) throw lastError;
+  }
+  throw lastError;
+}
+function showReply(reply) {
+  const l = reply.toLowerCase();
+  if (/berekella|ajaýyp|gaty gowy|üstünlik/.test(l)) setExpression("celebrate","Üstünlik",reply,true);
+  else if (/ädim|formula|seljer/.test(l)) setExpression("thinking","Pikirlenýär",reply,true);
+  else if (l.includes("?")) setExpression("question","Sorag",reply,true);
+  else setExpression("happy","Mini Bot",reply,true);
+}
+function remember(user, bot) {
+  state.history.push({ role:"user", parts:[{ text:user }] }, { role:"model", parts:[{ text:bot }] });
+  state.history = state.history.slice(-8);
+}
+
+async function submitAudio(blob) {
+  if (blob.size < 400) { setExpression("question","Gysga ses","Ses ýazgysy gaty gysga boldy dost, täzeden synanyş."); return; }
+  if (needKey()) return;
+  selectModel($("modelInput").value);
+  setExpression("thinking","Ses seljerilýär","Sesiňi diňläp düşünýärin...");
+  try {
+    let audio = blob;
+    try { audio = await toWav(blob); } catch (e) {}
+    const prompt = `Bu ses ýazgysynda ulanyjy türkmençe gürleýär. Sesi ünsli diňle we diňe şu formatda jogap ber:
+DIŇLENEN: <ulanyjynyň aýdan sözleri>
+JOGAP: <Mini Botuň türkmençe jogaby>`;
+    const { text, usedModel } = await callGemini([...state.history, { role:"user", parts:[
+      { inlineData:{ mimeType:(audio.type || "audio/wav").split(";")[0], data:await blobToBase64(audio) } },
+      { text:prompt }
+    ] }]);
+    const heard = text.match(/DIŇLENEN:\s*([\s\S]*?)\s*JOGAP:/i)?.[1]?.trim() || "";
+    const reply = text.match(/JOGAP:\s*([\s\S]+)/i)?.[1]?.trim() || text;
+    showHeard(heard);
+    remember(heard || "(Sesli habar)", reply);
+    $("apiStatus").textContent = "Sesli habara jogap berildi (" + usedModel + ").";
+    showReply(reply);
+  } catch (e) {
+    $("apiStatus").textContent = "Ses ýalňyşlygy: " + e.message;
+    setExpression("question","Ses ýalňyşlygy",`Sesiňi işläp bilmedim dost (${e.message}). Täzeden synanyş ýa-da ýazyp iber.`);
+  }
+}
+
+function localReply(msg) {
+  const l = msg.toLowerCase();
+  if (l.includes("salam") || l.includes("gowumy")) return setExpression("happy","Salamlaşyk","Salam dost! Men gowy, taýýar durun. Şu gün haýsy sapak ýa-da tema üstünde işleşeli?",true);
+  if (/fizika|matematika|sapak|mesele/.test(l)) return setExpression("thinking","Sapak kömegi","Bolýar dost, meseläniň şertini ýaz. Ilki berlen ululyklary we haýsy formulany ulanmalydygymyzy bilelikde kesgitläli.",true);
+  if (/sag bol|minnetdar/.test(l)) return setExpression("celebrate","Minnetdar","Hemişe taýýar dost! Ýene soragyň bolsa çekinmän ýaz ýa-da gürle.",true);
+  setExpression("happy","Ýerli režim",`«${msg}» diýeniňi okadym dost. Giňişleýin söhbet üçin sazlamalara Gemini API açaryny goş.`,true);
+}
+
+async function submitMessage(text) {
+  const msg = (text || "").trim();
+  if (!msg) return;
+  showHeard("");
+  if (!getKey()) return localReply(msg);
+  state.apiKey = getKey(); setConnected(true); selectModel($("modelInput").value);
+  stopSpeaking();
+  setExpression("thinking","Pikirlenýär","Bir sekunt...");
+  try {
+    const { text:reply, usedModel } = await callGemini([...state.history, { role:"user", parts:[{ text:msg }] }]);
+    remember(msg, reply);
+    $("apiStatus").textContent = "Jogap berildi (" + usedModel + ").";
+    showReply(reply);
+  } catch (e) {
+    $("apiStatus").textContent = "API ýalňyşlygy: " + e.message;
+    setExpression("question","Ýalňyşlyk",`Jogap alyp bilmedim dost (${e.message}).`);
+  }
+}
+function handleChat(e) {
+  e.preventDefault();
+  const text = $("userInput").value; $("userInput").value = "";
+  submitMessage(text);
+}
+
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+renderModelChips();
+setExpression("happy","Taýýar");
+</script>
+</body>
+</html>
